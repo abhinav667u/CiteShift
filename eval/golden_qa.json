@@ -1,0 +1,72 @@
+[
+  {
+    "id": "Q01",
+    "question": "Which endpoint issues legacy session tokens in Auth API v1?",
+    "expected_answer": "POST /v1/login issues legacy HMAC-SHA256 session tokens.",
+    "expected_source": "legacy_auth_api.md",
+    "expected_keywords": ["/v1/login", "HMAC-SHA256"]
+  },
+  {
+    "id": "Q02",
+    "question": "What is the session token TTL in the legacy Auth API?",
+    "expected_answer": "Legacy session tokens expire after 24 hours, whereas OAuth2 v2 access tokens expire after 60 minutes.",
+    "expected_source": "legacy_auth_api.md",
+    "expected_keywords": ["24 hours", "60 minutes"]
+  },
+  {
+    "id": "Q03",
+    "question": "What rate limit is enforced on legacy authentication endpoints?",
+    "expected_answer": "Legacy authentication endpoints enforce 60 requests per minute per client IP.",
+    "expected_source": "legacy_auth_api.md",
+    "expected_keywords": ["60", "minute"]
+  },
+  {
+    "id": "Q04",
+    "question": "When is legacy Auth API v1 scheduled for deprecation?",
+    "expected_answer": "Legacy Auth API v1 is deprecated on 2027-06-30 and replaced by OAuth2 /v2/oauth/token.",
+    "expected_source": "legacy_auth_api.md",
+    "expected_keywords": ["2027-06-30", "/v2/oauth/token"]
+  },
+  {
+    "id": "Q05",
+    "question": "Which header carries the client identifier in legacy /v1/userinfo requests?",
+    "expected_answer": "Requests to GET /v1/userinfo must include the X-Legacy-Client header along with a Bearer token.",
+    "expected_source": "legacy_auth_api.md",
+    "expected_keywords": ["X-Legacy-Client", "/v1/userinfo"]
+  },
+  {
+    "id": "Q06",
+    "question": "How long must dual-write shadow mode run before cutover?",
+    "expected_answer": "Dual-write shadow mode must run for 14 consecutive days before production cutover.",
+    "expected_source": "migration_sop.md",
+    "expected_keywords": ["14", "shadow"]
+  },
+  {
+    "id": "Q07",
+    "question": "What error-rate threshold triggers an automatic migration rollback?",
+    "expected_answer": "Rollback is triggered if HTTP 5xx errors exceed 2% over a 5-minute rolling window.",
+    "expected_source": "migration_sop.md",
+    "expected_keywords": ["2%", "5xx", "5-minute"]
+  },
+  {
+    "id": "Q08",
+    "question": "What JWT signing algorithm replaces HS256 after migration?",
+    "expected_answer": "Production v2 tokens rotate from HS256 to RS256 with JWKS key rotation every 30 days.",
+    "expected_source": "migration_sop.md",
+    "expected_keywords": ["RS256", "30 days"]
+  },
+  {
+    "id": "Q09",
+    "question": "What latency and parity gates are required during pre-cutover validation?",
+    "expected_answer": "Response parity must reach 99.9% on replayed traffic and p95 latency must stay under 180 ms.",
+    "expected_source": "migration_sop.md",
+    "expected_keywords": ["99.9%", "180 ms"]
+  },
+  {
+    "id": "Q10",
+    "question": "What is the maximum time target for reverting traffic during rollback?",
+    "expected_answer": "Traffic must revert to legacy v1 within 10 minutes using the API gateway canary weight flag.",
+    "expected_source": "migration_sop.md",
+    "expected_keywords": ["10 minutes", "canary"]
+  }
+]
