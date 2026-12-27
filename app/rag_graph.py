@@ -152,6 +152,25 @@ def _parse_test_cases(raw_output: str) -> list[dict[str, str]]:
     return normalized
 
 
+# --- Citation Guardrail ---
+CITATION_TAG_RE = re.compile(r"\[([^\[\]]+#c\d+)\]")
+
+
+def verify_citations(
+    answer: str,
+    citations: list[dict[str, str]],
+) -> dict[str, Any]:
+    valid_ids = {item["id"] for item in citations}
+    cited_ids = list(dict.fromkeys(CITATION_TAG_RE.findall(answer)))
+    verified = [cid for cid in cited_ids if cid in valid_ids]
+    unverified = [cid for cid in cited_ids if cid not in valid_ids]
+    return {
+        "verified_citations": verified,
+        "unverified_citations": unverified,
+        "citation_guardrail_passed": bool(verified) and not unverified,
+    }
+
+
 # --- Pipeline Execution ---
 def run_rag_pipeline(
     question: str,
@@ -167,6 +186,9 @@ def run_rag_pipeline(
             "citations": [],
             "test_cases": [],
             "query_redactions": safe_query.total_redactions,
+            "verified_citations": [],
+            "unverified_citations": [],
+            "citation_guardrail_passed": False,
         }
 
     context_text, citations = _format_context(docs)
@@ -174,7 +196,8 @@ def run_rag_pipeline(
     parser = StrOutputParser()
 
     answer_chain = ANSWER_PROMPT | llm | parser
-    answer = answer_chain.invoke({"context": context_text, "question": safe_query.text})
+    answer = answer_chain.invoke({"context": context_text, "question": safe_query.text}).strip()
+    guardrail = verify_citations(answer, citations)
 
     testcase_chain = TEST_CASE_PROMPT | llm | parser
     raw_test_cases = testcase_chain.invoke(
@@ -183,8 +206,9 @@ def run_rag_pipeline(
     test_cases = _parse_test_cases(raw_test_cases)
 
     return {
-        "answer": answer.strip(),
+        "answer": answer,
         "citations": citations,
         "test_cases": test_cases,
         "query_redactions": safe_query.total_redactions,
+        **guardrail,
     }

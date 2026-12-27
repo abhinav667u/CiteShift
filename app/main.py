@@ -15,7 +15,7 @@ from app.auth import (
     verify_access_token,
     verify_webhook_secret,
 )
-from app.ingest import SUPPORTED_EXTENSIONS, ingest_file
+from app.ingest import SUPPORTED_EXTENSIONS, ingest_file, list_documents
 from app.rag_graph import run_rag_pipeline
 
 
@@ -56,6 +56,9 @@ class QueryResponse(BaseModel):
     citations: list[Citation]
     test_cases: list[TestCase]
     query_redactions: int = 0
+    verified_citations: list[str] = Field(default_factory=list)
+    unverified_citations: list[str] = Field(default_factory=list)
+    citation_guardrail_passed: bool = False
 
 
 class WebhookPayload(BaseModel):
@@ -80,6 +83,14 @@ def issue_token(form_data: OAuth2PasswordRequestForm = Depends()) -> TokenRespon
         )
     token = create_access_token(subject=form_data.username)
     return TokenResponse(access_token=token)
+
+
+@app.get("/documents")
+def get_indexed_documents(
+    _user: str = Depends(verify_access_token),
+) -> dict[str, Any]:
+    docs = list_documents()
+    return {"count": len(docs), "documents": docs}
 
 
 @app.post("/ingest")
@@ -117,6 +128,11 @@ async def ingest_document(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"LLM or vector store unavailable: {exc}",
+        ) from exc
     finally:
         if tmp_path and tmp_path.exists():
             tmp_path.unlink()
@@ -135,6 +151,11 @@ def query_docs(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"LLM or vector store unavailable: {exc}",
+        ) from exc
 
 
 @app.post("/webhooks/doc-updated")
