@@ -1,11 +1,17 @@
 # --- Imports ---
 from pathlib import Path
+import sys
 from typing import Any
 
 from fastapi.testclient import TestClient
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 from app.main import app
 from app.pii_guard import redact_pii
+from app.rag_graph import verify_citations
 
 
 # --- Fixtures & Helpers ---
@@ -165,3 +171,82 @@ def test_webhook_blocks_traversal_filename(monkeypatch: Any, tmp_path: Path) -> 
         headers={"X-Webhook-Secret": "hook-secret-123"},
     )
     assert response.status_code == 404
+
+
+# --- Citation Guardrail & Ingest Route Tests ---
+def test_citation_guardrail_flags_unverified_ids() -> None:
+    citations = [{"id": "legacy_auth_api.md#c1"}]
+    passed = verify_citations("TTL is 24h [legacy_auth_api.md#c1].", citations)
+    assert passed["citation_guardrail_passed"] is True
+    assert passed["verified_citations"] == ["legacy_auth_api.md#c1"]
+    assert passed["unverified_citations"] == []
+
+    flagged = verify_citations(
+        "TTL is 24h [legacy_auth_api.md#c1] and [made_up.md#c9].",
+        citations,
+    )
+    assert flagged["citation_guardrail_passed"] is False
+    assert flagged["unverified_citations"] == ["made_up.md#c9"]
+
+
+def test_documents_endpoint_requires_jwt_and_lists_sources(monkeypatch: Any) -> None:
+    monkeypatch.setenv("DEMO_USER", "admin")
+    monkeypatch.setenv("DEMO_PASS", "test-pass")
+    monkeypatch.setenv("JWT_SECRET", "unit-test-secret-key-with-length")
+
+    unauth = client.get("/documents")
+    assert unauth.status_code == 401
+
+    monkeypatch.setattr(
+        "app.main.list_documents",
+        lambda: [
+            {
+                "source": "legacy_auth_api.md",
+                "doc_type": "api_spec",
+                "version": "1.0",
+                "chunks": 3,
+                "redacted_count": 4,
+            }
+        ],
+    )
+    token = _issue_token()
+    response = client.get("/documents", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
+    assert response.json()["documents"][0]["source"] == "legacy_auth_api.md"
+
+
+def test_ingest_rejects_unsupported_extension_and_accepts_md(monkeypatch: Any) -> None:
+    monkeypatch.setenv("DEMO_USER", "admin")
+    monkeypatch.setenv("DEMO_PASS", "test-pass")
+    monkeypatch.setenv("JWT_SECRET", "unit-test-secret-key-with-length")
+    monkeypatch.setattr(
+        "app.main.ingest_file",
+        lambda **kwargs: {
+            "source": kwargs["source_name"],
+            "chunks_indexed": 1,
+            "redactions": {"email": 1},
+            "total_redactions": 1,
+            "redacted_preview": "Contact [REDACTED_EMAIL]",
+        },
+    )
+
+    token = _issue_token()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    bad = client.post(
+        "/ingest",
+        headers=headers,
+        files={"file": ("malware.exe", b"nope", "application/octet-stream")},
+    )
+    assert bad.status_code == 400
+
+    good = client.post(
+        "/ingest",
+        headers=headers,
+        files={"file": ("notes.md", b"Contact a@example.com", "text/markdown")},
+        data={"doc_type": "sop", "version": "1.0"},
+    )
+    assert good.status_code == 200
+    assert good.json()["source"] == "notes.md"
+    assert good.json()["total_redactions"] == 1

@@ -28,10 +28,11 @@ Docs / Webhook (POST /webhooks/doc-updated)
 ## Key Features
 
 - **Pre-Index PII Guard:** Redacts emails, phone numbers, and API keys before embedding or sending text to an LLM.
+- **Citation Verification Guardrail:** Validates every inline `[source#chunk_id]` reference against retrieved chunks and flags any unverified citations.
 - **Pluggable LLM Provider:** Switch between `gemini` (cloud API) and `ollama` (local offline inference) via `.env`.
-- **OAuth2 / JWT + Webhooks:** Bearer token protection for `/ingest` and `/query`, plus `X-Webhook-Secret` validation for `/webhooks/doc-updated`.
-- **Gradio UI:** Upload docs, ask cited questions, inspect redacted snippets, and export generated test cases as CSV.
-- **Evaluation Script:** `eval/run_eval.py` reports `hit_rate@3` and `avg_latency_ms` using Pandas and NumPy.
+- **OAuth2 / JWT + Webhooks:** Bearer token protection for `/documents`, `/ingest`, and `/query`, plus `X-Webhook-Secret` validation for `/webhooks/doc-updated`.
+- **Gradio UI:** Upload docs, browse indexed documents, ask cited questions with guardrail status, inspect redacted snippets, and export generated test cases as CSV.
+- **Evaluation Script:** `eval/run_eval.py` reports `hit_rate@3`, `avg_latency_ms`, and `p95_latency_ms` using Pandas and NumPy.
 
 ## Quickstart (Docker)
 
@@ -57,8 +58,9 @@ python eval/run_eval.py
 
 | Metric | Value |
 |---|---|
-| `hit_rate@3` | _Run eval to populate_ |
-| `avg_latency_ms` | _Run eval to populate_ |
+| `hit_rate@3` | `1.000` (10/10 on `sample_docs/` golden set) |
+| `avg_latency_ms` | `16.69` |
+| `p95_latency_ms` | `32.37` |
 
 ## Team & Workflow
 
