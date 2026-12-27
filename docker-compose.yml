@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    container_name: migraguard-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - chroma_data:/app/chroma_db
+      - ./sample_docs:/app/sample_docs:ro
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  ui:
+    build: .
+    container_name: migraguard-ui
+    ports:
+      - "7860:7860"
+    environment:
+      - API_BASE_URL=http://api:8000
+    depends_on:
+      - api
+    command: python ui/app.py
+
+volumes:
+  chroma_data:
