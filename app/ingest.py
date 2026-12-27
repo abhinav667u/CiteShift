@@ -207,6 +207,41 @@ def ingest_directory(
     return results
 
 
+def list_documents() -> list[dict[str, Any]]:
+    vectorstore = get_vectorstore()
+    data = vectorstore.get(include=["metadatas"])
+    metadatas = data.get("metadatas") or []
+    grouped: dict[str, dict[str, Any]] = {}
+    section_redactions: dict[str, dict[str, int]] = {}
+
+    for meta in metadatas:
+        if not isinstance(meta, dict):
+            continue
+        source = str(meta.get("source", "unknown"))
+        section = str(meta.get("section", "general"))
+        entry = grouped.setdefault(
+            source,
+            {
+                "source": source,
+                "doc_type": str(meta.get("doc_type", "general")),
+                "version": str(meta.get("version", "1.0")),
+                "chunks": 0,
+                "redacted_count": 0,
+            },
+        )
+        entry["chunks"] += 1
+        counts = section_redactions.setdefault(source, {})
+        counts[section] = max(
+            counts.get(section, 0),
+            int(meta.get("redacted_count", 0) or 0),
+        )
+
+    for source, entry in grouped.items():
+        entry["redacted_count"] = sum(section_redactions.get(source, {}).values())
+
+    return sorted(grouped.values(), key=lambda item: item["source"])
+
+
 # --- CLI Entrypoint ---
 def main() -> None:
     load_dotenv()
