@@ -1,0 +1,62 @@
+{
+  "llm_provider": "gemini",
+  "llm_model": "gemini-3.5-flash-lite",
+  "endpoint": "POST /query",
+  "request": {
+    "question": "How does token TTL change from legacy Auth API v1 to OAuth2 v2?",
+    "top_k": 3
+  },
+  "response": {
+    "answer": "The token TTL for legacy Auth API v1 endpoints (`POST /v1/login`, `POST /v1/refresh`, and `GET /v1/userinfo`) is 24 hours for login sessions [legacy_auth_api.md#c2], while the token TTL for their corresponding Target v2 endpoints (`POST /v2/oauth/token`, `POST /v2/oauth/token` with the `refresh_token` grant, and `GET /v2/oidc/userinfo`) is 60 minutes [legacy_auth_api.md#c4].",
+    "citations": [
+      {
+        "id": "legacy_auth_api.md#c4",
+        "source": "legacy_auth_api.md",
+        "section": "OAuth2 v2 Mapping",
+        "doc_type": "api_spec",
+        "snippet": "| Legacy v1 | Target v2 | Token TTL |\n|---|---|---|\n| `POST /v1/login` | `POST /v2/oauth/token` | 60 minutes |\n| `POST /v1/refresh` | `POST /v2/oauth/token` (`refresh_token` grant) | 60 minutes |\n| `GET /v1/userinfo` | `GET /v2/oidc/userinfo` | 60 minutes |"
+      },
+      {
+        "id": "legacy_auth_api.md#c1",
+        "source": "legacy_auth_api.md",
+        "section": "Overview",
+        "doc_type": "api_spec",
+        "snippet": "Legacy Auth API v1 handles session authentication for internal portals. This service is scheduled for deprecation on 2027-06-30 and must migrate to OAuth2 v2 at `/v2/oauth/token`.\n\nFor migration questions contact `[REDACTED_EMAIL]` or the on-call engineer at `[REDACTED_PHONE]`."
+      },
+      {
+        "id": "legacy_auth_api.md#c2",
+        "source": "legacy_auth_api.md",
+        "section": "Endpoints",
+        "doc_type": "api_spec",
+        "snippet": "- `POST /v1/login`: Accepts username and password JSON payload and returns an HMAC-SHA256 session token valid for 24 hours.\n- `POST /v1/refresh`: Issues a new session token when called with a non-expired token.\n- `GET /v1/userinfo`: Returns user profile and role claims. Callers m"
+      }
+    ],
+    "test_cases": [
+      {
+        "test_id": "MIG-TC-001",
+        "scenario": "Verify token TTL for POST /v2/oauth/token mapped from legacy login endpoint",
+        "expected_result": "Issued token TTL must be exactly 60 minutes instead of the legacy 24 hours",
+        "risk_level": "High"
+      },
+      {
+        "test_id": "MIG-TC-002",
+        "scenario": "Verify token TTL for POST /v2/oauth/token using refresh_token grant mapped from legacy refresh endpoint",
+        "expected_result": "Refreshed token TTL must be exactly 60 minutes",
+        "risk_level": "Medium"
+      },
+      {
+        "test_id": "MIG-TC-003",
+        "scenario": "Verify token TTL validation behaviour for GET /v2/oidc/userinfo mapped from legacy userinfo endpoint",
+        "expected_result": "Tokens older than 60 minutes are rejected based on the new v2 TTL mapping",
+        "risk_level": "High"
+      }
+    ],
+    "query_redactions": 0,
+    "verified_citations": [
+      "legacy_auth_api.md#c2",
+      "legacy_auth_api.md#c4"
+    ],
+    "unverified_citations": [],
+    "citation_guardrail_passed": true
+  }
+}
