@@ -192,8 +192,15 @@ def _parse_test_cases(raw_output: str) -> list[dict[str, str]]:
         cases.extend(_find_cases(value))
 
     unique = list({(case["scenario"], case["expected_result"]): case for case in cases}.values())
-    for idx, case in enumerate(unique, start=1):
-        case["test_id"] = case["test_id"] or f"TC-{idx:03d}"
+    used_ids = {case["test_id"] for case in unique if case["test_id"]}
+    next_idx = 1
+    for case in unique:
+        if not case["test_id"]:
+            while f"TC-{next_idx:03d}" in used_ids:
+                next_idx += 1
+            case["test_id"] = f"TC-{next_idx:03d}"
+            used_ids.add(case["test_id"])
+            next_idx += 1
     return unique
 
 
