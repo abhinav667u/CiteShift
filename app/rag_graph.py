@@ -1,4 +1,5 @@
 # --- Imports ---
+from itertools import dropwhile
 import json
 import os
 import re
@@ -114,6 +115,11 @@ def retrieve_chunks(
     return retriever.invoke(query)
 
 
+def _snippet(text: str) -> str:
+    body = dropwhile(lambda line: not line.strip() or line.lstrip().startswith("#"), text.splitlines())
+    return ("\n".join(body).strip() or text)[:280]
+
+
 def _format_context(docs: list[Document]) -> tuple[str, list[dict[str, str]]]:
     blocks: list[str] = []
     citations: list[dict[str, str]] = []
@@ -131,7 +137,7 @@ def _format_context(docs: list[Document]) -> tuple[str, list[dict[str, str]]]:
                 "source": source,
                 "section": section,
                 "doc_type": doc_type,
-                "snippet": doc.page_content[:280],
+                "snippet": _snippet(doc.page_content),
             }
         )
 

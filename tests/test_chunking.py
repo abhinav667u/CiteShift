@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from app.ingest import load_and_redact_file
+from app.rag_graph import _format_context
 
 
 # --- Markdown Chunking ---
@@ -59,3 +60,14 @@ def test_byte_order_mark_does_not_disable_the_title(tmp_path: Path) -> None:
     chunks = _chunks(tmp_path, "\ufeff# Title\n\n## One\nbody\n\n## Two\nmore\n")
 
     assert all(chunk.startswith("# Title") for chunk in chunks)
+
+
+def test_citation_snippet_skips_the_leading_headings(tmp_path: Path) -> None:
+    path = tmp_path / "spec.md"
+    path.write_text("# Spec\n\n## Endpoints\n- login returns a token.\n", encoding="utf-8")
+    documents, _, _ = load_and_redact_file(path)
+
+    context, citations = _format_context(documents)
+
+    assert citations[0]["snippet"] == "- login returns a token."
+    assert "# Spec" in context
