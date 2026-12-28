@@ -237,6 +237,14 @@ def ingest_directory(
     return results
 
 
+def delete_document(source: str) -> int:
+    vectorstore = get_vectorstore()
+    ids = vectorstore.get(where={"source": source}).get("ids") or []
+    if ids:
+        vectorstore.delete(ids=ids)
+    return len(ids)
+
+
 def list_documents() -> list[dict[str, Any]]:
     vectorstore = get_vectorstore()
     data = vectorstore.get(include=["metadatas"])
