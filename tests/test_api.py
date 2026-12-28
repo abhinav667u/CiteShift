@@ -305,3 +305,19 @@ def test_delete_document_removes_only_matching_ids(monkeypatch: Any) -> None:
     assert delete_document("a.md") == 2
     assert list(store.rows) == ["b.md::c1"]
     assert delete_document("a.md") == 0
+
+
+def test_delete_document_returns_503_on_store_error(monkeypatch: Any) -> None:
+    monkeypatch.setenv("DEMO_USER", "admin")
+    monkeypatch.setenv("DEMO_PASS", "test-pass")
+    monkeypatch.setenv("JWT_SECRET", "unit-test-secret-key-with-length")
+
+    def fail(_source: str) -> int:
+        raise RuntimeError("chroma offline")
+
+    monkeypatch.setattr("app.main.delete_document", fail)
+    headers = {"Authorization": f"Bearer {_issue_token()}"}
+
+    response = client.delete("/documents/migration_sop.md", headers=headers)
+    assert response.status_code == 503
+    assert "chroma offline" in response.json()["detail"]
