@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 from typing import Any
+from urllib.parse import quote
 
 import gradio as gr
 import pandas as pd
@@ -111,6 +112,32 @@ def handle_list_documents(username: str, password: str) -> pd.DataFrame:
         return pd.DataFrame(columns=columns)
 
 
+def handle_delete(
+    source: str,
+    username: str,
+    password: str,
+) -> tuple[str, Any]:
+    name = source.strip()
+    if not name:
+        return "Enter the source name of the document to delete.", gr.update()
+    else:
+        try:
+            headers = _auth_headers(username, password)
+            response = requests.delete(
+                f"{API_BASE_URL}/documents/{quote(name, safe='')}",
+                headers=headers,
+                timeout=30,
+            )
+            if response.status_code == 404:
+                status = f"No indexed document named `{name}`."
+            else:
+                response.raise_for_status()
+                status = f"Deleted `{name}` ({response.json()['chunks_removed']} chunks)."
+        except Exception as exc:
+            return f"Delete failed: {exc}", gr.update()
+    return status, handle_list_documents(username, password)
+
+
 def handle_query(
     question: str,
     doc_type_filter: str,
@@ -204,6 +231,12 @@ def build_ui() -> gr.Blocks:
                             interactive=False,
                             label="Indexed Documents",
                         )
+                        delete_source_input = gr.Textbox(
+                            label="Source to Delete",
+                            placeholder="legacy_auth_api.md",
+                        )
+                        delete_btn = gr.Button("Delete Document", variant="stop")
+                        delete_status = gr.Markdown()
 
                     with gr.Column(scale=2):
                         question_input = gr.Textbox(
@@ -256,6 +289,11 @@ def build_ui() -> gr.Blocks:
             fn=handle_list_documents,
             inputs=[username_input, password_input],
             outputs=[indexed_docs_table],
+        )
+        delete_btn.click(
+            fn=handle_delete,
+            inputs=[delete_source_input, username_input, password_input],
+            outputs=[delete_status, indexed_docs_table],
         )
         ask_btn.click(
             fn=handle_query,

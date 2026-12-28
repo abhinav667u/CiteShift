@@ -9,6 +9,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from app.ingest import delete_document
 from app.main import app
 from app.pii_guard import redact_pii
 from app.rag_graph import verify_citations
@@ -250,3 +251,57 @@ def test_ingest_rejects_unsupported_extension_and_accepts_md(monkeypatch: Any) -
     assert good.status_code == 200
     assert good.json()["source"] == "notes.md"
     assert good.json()["total_redactions"] == 1
+
+
+# --- Delete Document Tests ---
+def test_delete_document_requires_jwt(monkeypatch: Any) -> None:
+    monkeypatch.setenv("JWT_SECRET", "unit-test-secret-key-with-length")
+    deleted: list[str] = []
+    monkeypatch.setattr("app.main.delete_document", deleted.append)
+
+    missing = client.delete("/documents/migration_sop.md")
+    assert missing.status_code == 401
+
+    invalid = client.delete(
+        "/documents/migration_sop.md",
+        headers={"Authorization": "Bearer not-a-valid-jwt"},
+    )
+    assert invalid.status_code == 401
+    assert deleted == []
+
+
+def test_delete_document_returns_200_then_404(monkeypatch: Any) -> None:
+    monkeypatch.setenv("DEMO_USER", "admin")
+    monkeypatch.setenv("DEMO_PASS", "test-pass")
+    monkeypatch.setenv("JWT_SECRET", "unit-test-secret-key-with-length")
+    index = {"migration sop.md": 5}
+    monkeypatch.setattr("app.main.delete_document", lambda source: index.pop(source, 0))
+
+    headers = {"Authorization": f"Bearer {_issue_token()}"}
+
+    found = client.delete("/documents/migration%20sop.md", headers=headers)
+    assert found.status_code == 200
+    assert found.json() == {"status": "deleted", "source": "migration sop.md", "chunks_removed": 5}
+
+    gone = client.delete("/documents/migration%20sop.md", headers=headers)
+    assert gone.status_code == 404
+
+
+def test_delete_document_removes_only_matching_ids(monkeypatch: Any) -> None:
+    class FakeStore:
+        def __init__(self) -> None:
+            self.rows = {"a.md::c1": "a.md", "a.md::c2": "a.md", "b.md::c1": "b.md"}
+
+        def get(self, where: dict[str, str]) -> dict[str, list[str]]:
+            return {"ids": [key for key, source in self.rows.items() if source == where["source"]]}
+
+        def delete(self, ids: list[str]) -> None:
+            for key in ids:
+                del self.rows[key]
+
+    store = FakeStore()
+    monkeypatch.setattr("app.ingest.get_vectorstore", lambda: store)
+
+    assert delete_document("a.md") == 2
+    assert list(store.rows) == ["b.md::c1"]
+    assert delete_document("a.md") == 0
