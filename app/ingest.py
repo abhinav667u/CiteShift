@@ -69,13 +69,13 @@ def _read_sections(file_path: Path) -> list[tuple[str, str]]:
                 sections.append((f"page-{idx}", text))
         return sections
 
-    raw_text = file_path.read_text(encoding="utf-8")
+    raw_text = file_path.read_text(encoding="utf-8-sig")
     if suffix == ".json":
         parsed = json.loads(raw_text)
         return [("json-body", json.dumps(parsed, indent=2))]
 
     if suffix == ".md":
-        return _split_markdown_sections(raw_text)
+        return _merge_heading_only_sections(_split_markdown_sections(raw_text))
 
     return [("body", raw_text)]
 
@@ -103,6 +103,32 @@ def _split_markdown_sections(text: str) -> list[tuple[str, str]]:
     return sections or [("overview", text)]
 
 
+def _is_heading_only(text: str) -> bool:
+    return all(line.lstrip().startswith("#") for line in text.splitlines() if line.strip())
+
+
+def _merge_heading_only_sections(sections: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    merged: list[tuple[str, str]] = []
+    pending: list[str] = []
+
+    for name, content in sections:
+        if _is_heading_only(content):
+            pending.append(content)
+            continue
+        merged.append((name, "\n".join([*pending, content])))
+        pending = []
+
+    if pending:
+        merged.append((sections[-1][0], "\n".join(pending)))
+
+    return merged
+
+
+def _document_title(sections: list[tuple[str, str]]) -> str:
+    first_line = next(iter(sections[0][1].splitlines()), "") if sections else ""
+    return redact_pii(first_line).text if first_line.startswith("# ") else ""
+
+
 def load_and_redact_file(
     file_path: Path,
     doc_type: str = "sop",
@@ -115,6 +141,7 @@ def load_and_redact_file(
 
     display_source = source_name or file_path.name
     sections = _read_sections(file_path)
+    title = _document_title(sections) if suffix == ".md" else ""
     splitter = RecursiveCharacterTextSplitter(chunk_size=700, chunk_overlap=100)
 
     total_counts: dict[str, int] = {}
@@ -129,10 +156,13 @@ def load_and_redact_file(
         if result.text.strip():
             redacted_snippets.append(result.text.strip())
 
+        section_label = redact_pii(section_name).text
         chunks = splitter.split_text(result.text)
         for chunk_text in chunks:
             if not chunk_text.strip():
                 continue
+            if title and title not in chunk_text.splitlines():
+                chunk_text = f"{title}\n{chunk_text}"
             chunk_idx += 1
             documents.append(
                 Document(
@@ -141,7 +171,7 @@ def load_and_redact_file(
                         "source": display_source,
                         "doc_type": doc_type,
                         "version": version,
-                        "section": section_name,
+                        "section": section_label,
                         "chunk_id": f"c{chunk_idx}",
                         "redacted_count": result.total_redactions,
                     },
