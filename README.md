@@ -121,8 +121,8 @@ python eval/run_eval.py
 | Metric | Value |
 |---|---|
 | `hit_rate@3` | `1.000` (10/10 on `sample_docs/` golden set) |
-| `avg_latency_ms` | `16.69` |
-| `p95_latency_ms` | `32.37` |
+| `avg_latency_ms` | `16.42` |
+| `p95_latency_ms` | `31.35` |
 
 ## Design Trade-offs
 

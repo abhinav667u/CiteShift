@@ -180,3 +180,15 @@ def test_citation_guardrail_ignores_brackets_that_are_not_citations() -> None:
 def test_parse_test_cases_drops_identical_cases() -> None:
     case = '{"scenario": "s", "expected_result": "e", "risk_level": "Low"}'
     assert len(_parse_test_cases(f"[{case}, {case}, {case}]")) == 1
+
+
+def test_parse_test_cases_avoids_id_collision() -> None:
+    raw = json.dumps(
+        [
+            {"test_id": "TC-001", "scenario": "s1", "expected_result": "e1", "risk_level": "Low"},
+            {"scenario": "s2", "expected_result": "e2", "risk_level": "Medium"},
+            {"test_id": "TC-002", "scenario": "s3", "expected_result": "e3", "risk_level": "High"},
+        ]
+    )
+    ids = [case["test_id"] for case in _parse_test_cases(raw)]
+    assert ids == ["TC-001", "TC-003", "TC-002"]

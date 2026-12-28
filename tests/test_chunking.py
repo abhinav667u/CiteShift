@@ -1,5 +1,10 @@
 # --- Imports ---
 from pathlib import Path
+import sys
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from app.ingest import load_and_redact_file
 from app.rag_graph import _format_context

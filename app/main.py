@@ -103,7 +103,13 @@ def remove_document(
     source: str,
     _user: str = Depends(verify_access_token),
 ) -> dict[str, Any]:
-    removed = delete_document(source)
+    try:
+        removed = delete_document(source)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Vector store unavailable: {exc}",
+        ) from exc
     if not removed:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
