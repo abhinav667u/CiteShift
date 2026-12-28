@@ -1,6 +1,6 @@
-# MigraGuard — Governed RAG Migration & Test-Case Copilot
+# CiteShift — Governed RAG Migration & Test-Case Copilot
 
-![MigraGuard demo: ingest a spec, see PII redacted, get a cited answer that passes the citation guardrail, export test cases as CSV](docs/demo.gif)
+![CiteShift demo: ingest a spec, see PII redacted, get a cited answer that passes the citation guardrail, export test cases as CSV](docs/demo.gif)
 
 *Recorded against the running stack with a real LLM. Waiting time is trimmed.*
 
