@@ -139,8 +139,3 @@ The current stack is ChromaDB with local Hugging Face embeddings (`BAAI/bge-smal
 Move to pgvector and Neo4j when answers depend on relationships between documents rather than on the text of a few chunks. The places to change are `retrieve_chunks()`, `app/ingest.py`, and `eval/run_eval.py`, which reads the store directly.
 
 With `LLM_PROVIDER=gemini`, the question and retrieved chunks are still sent to Google after PII redaction, and file names are sent as they are. Use Ollama if that is not acceptable.
-
-## Team & Workflow
-
-- **Abhinav (`abhinav667u`):** PII guard, LangChain + ChromaDB ingestion, RAG + test-case generation chain, Pandas/NumPy eval.
-- **Likith (`Likhit37`):** FastAPI routes, JWT OAuth2 auth, webhook endpoint, Gradio UI, Docker setup, pytest suite.
