@@ -15,7 +15,12 @@ from app.auth import (
     verify_access_token,
     verify_webhook_secret,
 )
-from app.ingest import SUPPORTED_EXTENSIONS, ingest_file, list_documents
+from app.ingest import (
+    SUPPORTED_EXTENSIONS,
+    delete_document,
+    ingest_file,
+    list_documents,
+)
 from app.rag_graph import run_rag_pipeline
 
 
@@ -91,6 +96,20 @@ def get_indexed_documents(
 ) -> dict[str, Any]:
     docs = list_documents()
     return {"count": len(docs), "documents": docs}
+
+
+@app.delete("/documents/{source}")
+def remove_document(
+    source: str,
+    _user: str = Depends(verify_access_token),
+) -> dict[str, Any]:
+    removed = delete_document(source)
+    if not removed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document not found: {source}",
+        )
+    return {"status": "deleted", "source": source, "chunks_removed": removed}
 
 
 @app.post("/ingest")

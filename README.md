@@ -40,6 +40,7 @@ Docs / Webhook (POST /webhooks/doc-updated)
    ```bash
    cp .env.example .env
    ```
+   `DEMO_USER` and `DEMO_PASS` from `.env` are passed to both the API and the UI (defaults: `admin` / `migraguard-demo`). The UI pre-fills them in its **API Credentials** accordion, so it is published on `127.0.0.1` only. Do not expose port `7860` to a network.
 2. Start the API and Gradio UI:
    ```bash
    docker compose up --build
