@@ -120,21 +120,20 @@ def handle_delete(
     name = source.strip()
     if not name:
         return "Enter the source name of the document to delete.", gr.update()
-    else:
-        try:
-            headers = _auth_headers(username, password)
-            response = requests.delete(
-                f"{API_BASE_URL}/documents/{quote(name, safe='')}",
-                headers=headers,
-                timeout=30,
-            )
-            if response.status_code == 404:
-                status = f"No indexed document named `{name}`."
-            else:
-                response.raise_for_status()
-                status = f"Deleted `{name}` ({response.json()['chunks_removed']} chunks)."
-        except Exception as exc:
-            return f"Delete failed: {exc}", gr.update()
+    try:
+        headers = _auth_headers(username, password)
+        response = requests.delete(
+            f"{API_BASE_URL}/documents/{quote(name, safe='')}",
+            headers=headers,
+            timeout=30,
+        )
+        if response.status_code == 404:
+            status = f"No indexed document named `{name}`."
+        else:
+            response.raise_for_status()
+            status = f"Deleted `{name}` ({response.json()['chunks_removed']} chunks)."
+    except Exception as exc:
+        return f"Delete failed: {exc}", gr.update()
     return status, handle_list_documents(username, password)
 
 
